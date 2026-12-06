@@ -4,827 +4,140 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>灯塔守夜人的最后一夜 · 点按冒险</title>
-<!--
-  《灯塔守夜人的最后一夜》
-  单文件静态网页游戏 · HTML5 / JavaScript
-  本页面全程无网络请求：不加载任何外部图片、字体、音频或 CDN。
-  所有画面均为内联 SVG 手绘风格，音效为 WebAudio 本地合成（可选）。
-  内容为原创，参加 make.fun 赏金赛 best-point-and-click-game-20261206-2000。
--->
-<style>
-  :root{
-    --ink:#2a1c12;
-    --paper:#efe3c8;
-    --brass:#c9962f;
-    --brass-dark:#7a5a16;
-    --dusk:#14101c;
-  }
-  *{ box-sizing:border-box; margin:0; padding:0; }
-  html,body{ height:100%; }
-  body{
-    background:radial-gradient(ellipse at 50% 30%, #241a2e 0%, var(--dusk) 70%);
-    font-family: Georgia, "Songti SC", "STSong", "SimSun", serif;
-    color:var(--paper);
-    display:flex; align-items:center; justify-content:center;
-    overflow:hidden; user-select:none;
-  }
-  #stage{
-    position:relative;
-    width:min(1280px, 100vw);
-    max-height:100vh;
-    aspect-ratio: 1280 / 800;
-  }
-  #scene{ width:100%; height:100%; display:block; }
-
-  /* ---------- 场景动效 ---------- */
-  #raysSpin{
-    opacity:0; transition:opacity 1.2s ease;
-    transform-origin:840px 300px;
-    animation:spin 26s linear infinite paused;
-  }
-  .lamp-lit #raysSpin{ opacity:.85; animation-play-state:running; }
-  #lampGlowC{ opacity:0; transition:opacity 1.2s ease; }
-  .lamp-lit #lampGlowC{ opacity:.85; }
-  #roomWarm{ opacity:0; transition:opacity 1.6s ease; pointer-events:none; }
-  .lamp-lit #roomWarm{ opacity:.20; }
-  @keyframes spin{ from{ transform:rotate(0deg);} to{ transform:rotate(360deg);} }
-
-  #keeper{ animation:breathe 3.2s ease-in-out infinite alternate; transform-origin:405px 700px; }
-  @keyframes breathe{ from{ transform:translateY(0) } to{ transform:translateY(2.5px) } }
-
-  .box-shake{ animation:shake .45s ease; transform-origin:1075px 630px; }
-  @keyframes shake{
-    0%,100%{ transform:rotate(0deg) }
-    20%{ transform:rotate(-1.6deg) } 40%{ transform:rotate(1.6deg) }
-    60%{ transform:rotate(-1.2deg) } 80%{ transform:rotate(1deg) }
-  }
-  #boxLid{ transition:transform 1s ease; transform-origin:1022px 600px; }
-  .box-open #boxLid{ transform:rotate(-58deg); }
-  #boxPhoto, #boxInner{ opacity:0; transition:opacity .8s ease .5s; }
-  .box-open #boxPhoto, .box-open #boxInner{ opacity:1; }
-  #clockG{ transition:transform .8s ease; transform-origin:640px 238px; }
-  .clock-tilt #clockG{ transform:rotate(-11deg); }
-  #clockKey{ opacity:0; transition:opacity .6s ease .35s; }
-  .clock-tilt #clockKey{ opacity:1; }
-  #candleWarm{ opacity:0; transition:opacity 1.2s ease; pointer-events:none; }
-  #scene.candle-lit #candleWarm{ opacity:.75; }
-
-  /* ---------- 热点 ---------- */
-  .hotspot{ cursor:pointer; }
-  .hs-ring{ opacity:0; transition:opacity .25s ease; }
-  .hotspot:hover .hs-ring{ opacity:1; }
-  .hs-ring rect{ stroke-dasharray:10 7; animation:march 1.6s linear infinite; }
-  @keyframes march{ to{ stroke-dashoffset:-34; } }
-
-  /* ---------- UI 通用 ---------- */
-  .ui{ position:absolute; z-index:5; }
-  .panel{
-    background:rgba(26,20,18,.92);
-    border:1px solid rgba(201,161,90,.45);
-    border-radius:10px;
-    box-shadow:0 6px 24px rgba(0,0,0,.55), inset 0 0 40px rgba(201,161,90,.06);
-  }
-
-  #title{
-    top:14px; left:16px; padding:10px 16px;
-  }
-  #title h1{ font-size:20px; letter-spacing:3px; color:#f3d9a0; font-weight:700; }
-  #title p{ font-size:11px; color:#b09b72; margin-top:4px; letter-spacing:1px; }
-
-  #hint{
-    right:16px; top:56px; padding:8px 14px; font-size:12px; color:#a89474;
-    letter-spacing:.5px;
-  }
-  #hint b{ color:#e8cf95; font-weight:600; }
-
-  #soundBtn{
-    top:14px; right:16px; padding:8px 14px; font-size:12px; cursor:pointer;
-    color:#d8c49a; letter-spacing:1px; background:rgba(26,20,18,.92);
-  }
-  #soundBtn:hover{ color:#ffe9b0; }
-
-  /* ---------- 物品栏 ---------- */
-  #inventory{
-    right:16px; bottom:14px; padding:10px 12px; text-align:center;
-  }
-  #inventory h2{ font-size:13px; letter-spacing:4px; color:#e8cf95; margin-bottom:8px; }
-  #slots{ display:flex; gap:10px; }
-  .slot{
-    width:66px; height:66px; border-radius:8px; cursor:pointer; position:relative;
-    background:rgba(60,44,30,.55); border:2px solid rgba(201,161,90,.35);
-    transition:border-color .2s, transform .15s, box-shadow .2s;
-  }
-  .slot:hover{ transform:translateY(-3px); }
-  .slot.selected{
-    border-color:#ffd98a; box-shadow:0 0 14px rgba(255,217,138,.45), inset 0 0 10px rgba(255,217,138,.15);
-  }
-  .slot.used{ opacity:.45; filter:grayscale(.6); }
-  .slot.locked{ opacity:.45; filter:grayscale(.8); }
-  .slot.candle-lit{ border-color:#ffd98a; box-shadow:0 0 20px rgba(255,217,138,.65), inset 0 0 12px rgba(255,217,138,.3); }
-  .slot.candle-lit #candleGlow{ opacity:1; animation:flick 1.4s ease-in-out infinite alternate; }
-  @keyframes flick{ from{ opacity:.75 } to{ opacity:1 } }
-  .slot svg{ width:100%; height:100%; }
-  #candleGlow{ opacity:0; transition:opacity .5s ease; }
-  .slot .sname{
-    position:absolute; left:50%; bottom:-18px; transform:translateX(-50%);
-    font-size:11px; color:#c9b285; white-space:nowrap;
-  }
-  #invTip{ font-size:11px; color:#b09b72; margin-top:20px; min-height:14px; letter-spacing:1px; }
-
-  /* ---------- 对话框 ---------- */
-  #dialog{
-    left:50%; bottom:4%; transform:translateX(-50%);
-    width:min(780px, 92%);
-    padding:14px 18px 16px; display:none;
-  }
-  #dialog.show{ display:flex; gap:14px; align-items:flex-start; cursor:pointer; }
-  #portrait{ flex:0 0 64px; }
-  #dlgBody{ flex:1; }
-  #dlgName{
-    display:inline-block; font-size:12px; color:#ffd98a; letter-spacing:3px;
-    border:1px solid rgba(255,217,138,.4); border-radius:4px; padding:1px 8px; margin-bottom:6px;
-  }
-  #dlgText{ font-size:17px; line-height:1.75; color:#f2e6cc; letter-spacing:.5px; min-height:56px; }
-  #dlgMore{ text-align:right; font-size:11px; color:#8f7c5c; animation:blink 1.2s ease infinite; }
-  @keyframes blink{ 50%{ opacity:.25; } }
-
-  /* ---------- 阅读浮层（航海日志） ---------- */
-  #reader{
-    inset:0; background:rgba(10,8,14,.72); display:none;
-    align-items:center; justify-content:center; z-index:8;
-  }
-  #reader.show{ display:flex; }
-  #logbook{
-    width:min(640px,90%); max-height:82vh; overflow:auto; padding:34px 40px;
-    background:linear-gradient(#efe3c8, #e3d3ac);
-    color:#3a2b1c; border-radius:6px;
-    box-shadow:0 20px 60px rgba(0,0,0,.7);
-    border:1px solid #b89b62;
-  }
-  #logbook h3{ font-size:20px; letter-spacing:6px; text-align:center; margin-bottom:6px; color:#4a3218; }
-  #logbook .sub{ text-align:center; font-size:12px; color:#7a6242; margin-bottom:18px; letter-spacing:2px; }
-  #logbook .entry{ margin-bottom:16px; line-height:1.9; font-size:15px; }
-  #logbook .entry b{ color:#5a3c1a; }
-  #logbook .rule{ border:none; border-top:1px dashed #a98d5c; margin:14px 0; }
-  #closeBook{
-    display:block; margin:18px auto 0; padding:8px 26px; font-size:14px; letter-spacing:3px;
-    background:#4a3218; color:#efe3c8; border:none; border-radius:6px; cursor:pointer;
-    font-family:inherit;
-  }
-  #closeBook:hover{ background:#5f4322; }
-
-  /* ---------- 结局 ---------- */
-  #ending{
-    inset:0; display:none; z-index:9;
-    background:radial-gradient(ellipse at 50% 40%, rgba(38,28,52,.94), rgba(9,7,14,.97));
-    align-items:center; justify-content:center; text-align:center;
-  }
-  #ending.show{ display:flex; }
-  #ending .inner{ max-width:640px; padding:20px; }
-  #ending .line{ opacity:0; animation:fadeUp 1.6s ease forwards; font-size:20px; line-height:2.1; color:#f2e6cc; letter-spacing:2px; }
-  #ending .line:nth-child(1){ animation-delay:.4s }
-  #ending .line:nth-child(2){ animation-delay:2.0s }
-  #ending .line:nth-child(3){ animation-delay:3.6s }
-  #ending .line:nth-child(4){ animation-delay:5.2s; font-size:15px; color:#b09b72; }
-  #ending .line:nth-child(5){ animation-delay:6.6s; font-size:14px; color:#8f7c5c; }
-  @keyframes fadeUp{ from{ opacity:0; transform:translateY(14px);} to{ opacity:1; transform:none;} }
-  #restart{
-    margin-top:34px; padding:10px 30px; font-size:15px; letter-spacing:4px;
-    background:transparent; color:#ffd98a; border:1px solid rgba(255,217,138,.5);
-    border-radius:6px; cursor:pointer; font-family:inherit;
-    opacity:0; animation:fadeUp 1.2s ease forwards; animation-delay:7.6s;
-  }
-  #restart:hover{ background:rgba(255,217,138,.12); }
-
-  /* ---------- 提示气泡 ---------- */
-  #tip{
-    position:absolute; z-index:7; pointer-events:none; display:none;
-    background:rgba(20,15,12,.92); border:1px solid rgba(255,217,138,.4);
-    color:#ffe9b0; font-size:12px; letter-spacing:2px; padding:5px 12px; border-radius:6px;
-    transform:translate(-50%,-130%); white-space:nowrap;
-  }
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="stage">
-
-  <!-- ============ 手绘场景（内联 SVG，无外部资源） ============ -->
-  <svg id="scene" viewBox="0 0 1280 800" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-label="黄昏灯塔小屋手绘场景">
-    <defs>
-      <linearGradient id="skyDusk" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2c2a55"/>
-        <stop offset=".45" stop-color="#7b4a7e"/>
-        <stop offset=".72" stop-color="#d96f57"/>
-        <stop offset="1" stop-color="#ffc06a"/>
-      </linearGradient>
-      <linearGradient id="seaDusk" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4a3a74"/>
-        <stop offset="1" stop-color="#1d2340"/>
-      </linearGradient>
-      <radialGradient id="sunGlow">
-        <stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/>
-        <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
-      </radialGradient>
-      <radialGradient id="lampGlow">
-        <stop offset="0" stop-color="#ffe9b0" stop-opacity=".8"/>
-        <stop offset=".55" stop-color="#ffcf7a" stop-opacity=".25"/>
-        <stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/>
-      </radialGradient>
-      <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="7" result="n"/>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="7"/>
-      </filter>
-      <filter id="paperGrain">
-        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n"/>
-        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.47  0 0 0 0 0.36  0 0 0 0.06 0"/>
-        <feComposite in2="SourceGraphic" operator="over"/>
-      </filter>
-    </defs>
-
-    <!-- 全景：手绘抖动滤镜 -->
-    <g filter="url(#rough)">
-      <!-- 墙面 -->
-      <rect x="0" y="0" width="1280" height="560" fill="#5d4130"/>
-      <g stroke="#4a3322" stroke-width="2" opacity=".55">
-        <line x1="90" y1="0" x2="70" y2="560"/><line x1="200" y1="0" x2="185" y2="560"/>
-        <line x1="310" y1="0" x2="300" y2="560"/><line x1="450" y1="0" x2="445" y2="560"/>
-        <line x1="570" y1="0" x2="568" y2="560"/><line x1="690" y1="0" x2="692" y2="560"/>
-        <line x1="810" y1="0" x2="816" y2="560"/><line x1="930" y1="0" x2="940" y2="560"/>
-        <line x1="1050" y1="0" x2="1064" y2="560"/><line x1="1170" y1="0" x2="1188" y2="560"/>
-      </g>
-      <rect x="0" y="118" width="1280" height="26" fill="#4a3322"/>
-      <rect x="0" y="452" width="1280" height="18" fill="#4a3322"/>
-
-      <!-- 地板 -->
-      <rect x="0" y="560" width="1280" height="240" fill="#4a3428"/>
-      <g stroke="#3a2a1e" stroke-width="2" opacity=".8">
-        <line x1="0" y1="615" x2="1280" y2="615"/>
-        <line x1="0" y1="672" x2="1280" y2="672"/>
-        <line x1="0" y1="735" x2="1280" y2="735"/>
-        <line x1="180" y1="560" x2="120" y2="800"/><line x1="420" y1="560" x2="400" y2="800"/>
-        <line x1="660" y1="560" x2="672" y2="800"/><line x1="900" y1="560" x2="940" y2="800"/>
-        <line x1="1120" y1="560" x2="1180" y2="800"/>
-      </g>
-      <!-- 窗光洒在地板上 -->
-      <ellipse cx="265" cy="640" rx="230" ry="52" fill="#ffcf7a" opacity=".10"/>
-
-      <!-- 窗户与黄昏海景 -->
-      <g>
-        <rect x="96" y="112" width="336" height="366" rx="10" fill="#2f2118"/>
-        <rect x="114" y="130" width="300" height="330" fill="url(#skyDusk)"/>
-        <rect x="114" y="318" width="300" height="142" fill="url(#seaDusk)"/>
-        <!-- 落日 -->
-        <circle cx="264" cy="318" r="30" fill="#ffcf7a"/>
-        <circle cx="264" cy="318" r="62" fill="url(#sunGlow)"/>
-        <!-- 海面波光 -->
-        <g stroke="#f0b070" stroke-width="2.5" opacity=".65" stroke-linecap="round">
-          <line x1="238" y1="334" x2="292" y2="334"/>
-          <line x1="248" y1="348" x2="282" y2="348"/>
-          <line x1="240" y1="362" x2="288" y2="362"/>
-        </g>
-        <g stroke="#8fa8d8" stroke-width="1.6" opacity=".5" stroke-linecap="round" fill="none">
-          <path d="M120,345 q16,7 32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0"/>
-          <path d="M126,382 q16,7 32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0"/>
-          <path d="M132,418 q16,7 32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0 t32,0"/>
-        </g>
-        <!-- 远处归帆 -->
-        <g fill="#241f38">
-          <path d="M330,308 l0,-26 l14,26 z"/>
-          <path d="M322,312 h30 l-5,8 h-20 z"/>
-        </g>
-        <!-- 海鸟 -->
-        <g stroke="#2a2340" stroke-width="2" fill="none" stroke-linecap="round">
-          <path d="M150,196 q9,-9 18,0 q9,-9 18,0"/>
-          <path d="M196,222 q7,-7 14,0 q7,-7 14,0"/>
-        </g>
-        <!-- 窗棂 -->
-        <rect x="258" y="130" width="12" height="330" fill="#2f2118"/>
-        <rect x="114" y="286" width="300" height="12" fill="#2f2118"/>
-        <rect x="114" y="130" width="300" height="330" fill="none" stroke="#241a12" stroke-width="6"/>
-      </g>
-
-      <!-- 墙上装饰：旧相框（画中的灯塔） -->
-      <g>
-        <rect x="478" y="200" width="96" height="80" fill="#33241728" stroke="#2f2118" stroke-width="8"/>
-        <rect x="486" y="208" width="80" height="64" fill="#7b4a7e"/>
-        <path d="M518,268 v-26 l6,-6 l6,6 v26 z" fill="#efe3c8"/>
-        <rect x="521" y="228" width="7" height="10" fill="#ffd98a"/>
-        <circle cx="524" cy="212" r="4" fill="#ffd98a"/>
-      </g>
-      <!-- 挂钟（黄铜钥匙藏于此处后面） -->
-      <g id="clockG">
-        <circle cx="640" cy="238" r="27" fill="#332417"/>
-        <circle cx="640" cy="238" r="20" fill="#e8dcc0"/>
-        <line x1="640" y1="238" x2="640" y2="226" stroke="#3a2b1c" stroke-width="2.5" stroke-linecap="round"/>
-        <line x1="640" y1="238" x2="650" y2="243" stroke="#3a2b1c" stroke-width="2.5" stroke-linecap="round"/>
-        <circle cx="640" cy="238" r="2" fill="#3a2b1c"/>
-      </g>
-      <!-- 藏在挂钟后面的黄铜钥匙 -->
-      <g id="clockKey">
-        <circle cx="626" cy="252" r="7" fill="none" stroke="#c9962f" stroke-width="4"/>
-        <circle cx="626" cy="252" r="2.5" fill="#7a5a16"/>
-        <path d="M631,257 L646,272 M641,267 l6,-6 M645,271 l6,-6" stroke="#c9962f" stroke-width="4" stroke-linecap="round"/>
-      </g>
-      <!-- 壁架与油壶 -->
-      <g>
-        <rect x="500" y="168" width="130" height="10" fill="#3a2a1e"/>
-        <path d="M516,168 v-16 h10 v-6 q8,-6 16,0 v6 h10 v16 z" fill="#5c5c66"/>
-        <path d="M568,168 v-10 q10,-10 20,0 v10 z" fill="#8a6a3a"/>
-      </g>
-
-      <!-- ===== 大灯（热点二）===== -->
-      <g id="lampGroup">
-        <!-- 支柱 -->
-        <path d="M812,560 L824,368 L856,368 L868,560 Z" fill="#5c4326" stroke="#3a2b18" stroke-width="3"/>
-        <rect x="778" y="540" width="124" height="22" rx="4" fill="#4a3322"/>
-        <!-- 灯座平台 -->
-        <rect x="762" y="342" width="156" height="26" rx="6" fill="#6e4c2a" stroke="#3a2b18" stroke-width="3"/>
-        <!-- 灯罩玻璃与铜框 -->
-        <path d="M768,342 v-64 q0,-52 72,-52 q72,0 72,52 v64 z" fill="#8fb3d9" opacity=".28" stroke="#c9962f" stroke-width="5"/>
-        <g stroke="#d9a441" stroke-width="3" opacity=".85">
-          <line x1="800" y1="240" x2="800" y2="342"/>
-          <line x1="828" y1="232" x2="828" y2="342"/>
-          <line x1="856" y1="232" x2="856" y2="342"/>
-          <line x1="884" y1="240" x2="884" y2="342"/>
-        </g>
-        <!-- 顶盖 -->
-        <path d="M760,232 q80,-38 160,0 l-8,14 q-72,-32 -144,0 z" fill="#8a6a2a" stroke="#5c4316" stroke-width="3"/>
-        <line x1="840" y1="196" x2="840" y2="180" stroke="#5c4316" stroke-width="4"/>
-        <circle cx="840" cy="176" r="5" fill="#c9962f"/>
-        <!-- 灯芯火苗 -->
-        <g id="flame">
-          <circle cx="840" cy="312" r="7" fill="#ffe9b0"/>
-          <path d="M840,286 q9,16 0,26 q-9,-10 0,-26" fill="#ffcf5a" opacity=".9"/>
-        </g>
-        <!-- 光晕 -->
-        <circle id="lampGlowC" cx="840" cy="296" r="210" fill="url(#lampGlow)"/>
-        <!-- 旋转光芒 -->
-        <g id="raysSpin">
-          <g fill="#ffe9a8" opacity=".55">
-            <path d="M840,298 L782,68 L898,68 Z"/>
-            <path d="M840,298 L560,120 L640,44 Z" opacity=".7"/>
-            <path d="M840,298 L1020,120 L1120,44 Z" opacity=".7"/>
-            <path d="M840,298 L620,560 L700,610 Z" opacity=".45"/>
-            <path d="M840,298 L980,560 L1060,610 Z" opacity=".45"/>
-            <path d="M840,298 L500,300 L520,220 Z" opacity=".8"/>
-            <path d="M840,298 L1160,300 L1140,220 Z" opacity=".8"/>
-          </g>
-        </g>
-      </g>
-
-      <!-- ===== 桌子与旧航海日志（热点一）===== -->
-      <g id="tableGroup">
-        <path d="M440,586 L706,586 L728,614 L420,614 Z" fill="#6e4c30" stroke="#3a2b1e" stroke-width="3"/>
-        <rect x="442" y="614" width="262" height="76" fill="#5c3f28"/>
-        <rect x="452" y="690" width="16" height="34" fill="#3a2b1e"/>
-        <rect x="676" y="690" width="16" height="34" fill="#3a2b1e"/>
-        <!-- 桌上墨水瓶 -->
-        <path d="M480,586 v-14 q0,-6 8,-6 q8,0 8,6 v14 z" fill="#2f3a55"/>
-        <!-- 打开的航海日志 -->
-        <g id="logbookDraw">
-          <path d="M540,596 L598,586 L598,614 L540,624 Z" fill="#e8dcc0" stroke="#8a7a5a" stroke-width="2"/>
-          <path d="M600,586 L658,596 L658,624 L600,614 Z" fill="#e0d2b0" stroke="#8a7a5a" stroke-width="2"/>
-          <line x1="599" y1="586" x2="599" y2="614" stroke="#8a7a5a" stroke-width="2.5"/>
-          <g stroke="#9a8a66" stroke-width="1.4" opacity=".85">
-            <line x1="548" y1="600" x2="588" y2="594"/><line x1="548" y1="606" x2="588" y2="600"/>
-            <line x1="548" y1="612" x2="578" y2="607"/>
-            <line x1="608" y1="596" x2="648" y2="602"/><line x1="608" y1="602" x2="648" y2="608"/>
-            <line x1="608" y1="608" x2="640" y2="613"/>
-          </g>
-        </g>
-      </g>
-
-      <!-- ===== 木箱与黄铜箱（热点三）===== -->
-      <g id="crateGroup">
-        <rect x="986" y="618" width="164" height="96" fill="#5a4128" stroke="#3a2b1e" stroke-width="3"/>
-        <line x1="986" y1="618" x2="1150" y2="714" stroke="#3a2b1e" stroke-width="3"/>
-        <line x1="1150" y1="618" x2="986" y2="714" stroke="#3a2b1e" stroke-width="3"/>
-        <!-- 黄铜箱 -->
-        <g id="brassBox">
-          <g id="boxInner">
-            <rect x="1024" y="596" width="100" height="58" fill="#241a10"/>
-          </g>
-          <rect x="1020" y="598" width="110" height="62" rx="7" fill="#a8792f" stroke="#6e4c17" stroke-width="3"/>
-          <g id="boxLid">
-            <path d="M1020,600 v-10 q0,-24 55,-24 q55,0 55,24 v10 z" fill="#c9962f" stroke="#6e4c17" stroke-width="3"/>
-            <rect x="1066" y="576" width="18" height="20" rx="3" fill="#8a6a20" stroke="#5c4316" stroke-width="2"/>
-          </g>
-          <circle cx="1075" cy="626" r="7" fill="#5c4316"/>
-          <rect x="1073" y="626" width="4" height="10" rx="2" fill="#5c4316"/>
-          <g id="boxPhoto">
-            <rect x="1046" y="604" width="58" height="42" fill="#d8c49a" stroke="#8a7a5a" stroke-width="1.5"/>
-            <circle cx="1062" cy="618" r="5" fill="#6e543a"/>
-            <rect x="1057" y="623" width="10" height="14" fill="#6e543a"/>
-            <circle cx="1088" cy="620" r="5" fill="#8a6a4a"/>
-            <rect x="1083" y="625" width="10" height="12" fill="#8a6a4a"/>
-          </g>
-        </g>
-      </g>
-
-      <!-- 地上缆绳 -->
-      <g fill="none" stroke="#8a6a3a" stroke-width="5" opacity=".85" stroke-linecap="round">
-        <ellipse cx="220" cy="740" rx="60" ry="20"/>
-        <ellipse cx="220" cy="736" rx="46" ry="14"/>
-      </g>
-
-      <!-- ===== 老守夜人 ===== -->
-      <g id="keeper">
-        <!-- 身影投在地上的影子 -->
-        <ellipse cx="405" cy="716" rx="66" ry="12" fill="#241a12" opacity=".5"/>
-        <!-- 大衣 -->
-        <path d="M366,588 q0,-24 39,-24 q39,0 39,24 l4,96 q0,10 -12,10 h-62 q-12,0 -12,-10 z" fill="#3f5566" stroke="#24303c" stroke-width="3"/>
-        <path d="M405,566 l-14,20 l14,34 l14,-34 z" fill="#2c3d4c"/>
-        <!-- 纽扣 -->
-        <circle cx="405" cy="612" r="3" fill="#1d2833"/><circle cx="405" cy="632" r="3" fill="#1d2833"/><circle cx="405" cy="652" r="3" fill="#1d2833"/>
-        <!-- 手臂 -->
-        <path d="M370,596 q-16,26 -10,58 l10,4 q8,-30 14,-52 z" fill="#35485a" stroke="#24303c" stroke-width="2.5"/>
-        <path d="M440,596 q18,22 14,52 l-10,6 q-10,-26 -18,-46 z" fill="#35485a" stroke="#24303c" stroke-width="2.5"/>
-        <circle cx="362" cy="662" r="9" fill="#e8c39a" stroke="#b98d5e" stroke-width="2"/>
-        <circle cx="446" cy="658" r="9" fill="#e8c39a" stroke="#b98d5e" stroke-width="2"/>
-        <!-- 裤脚与靴子 -->
-        <rect x="378" y="690" width="20" height="14" fill="#2c3d4c"/>
-        <rect x="412" y="690" width="20" height="14" fill="#2c3d4c"/>
-        <path d="M372,704 h28 v10 h-32 z" fill="#241a12"/>
-        <path d="M410,704 h28 l4,10 h-36 z" fill="#241a12"/>
-        <!-- 头 -->
-        <circle cx="405" cy="530" r="27" fill="#e8c39a" stroke="#b98d5e" stroke-width="2"/>
-        <!-- 绒线帽 -->
-        <path d="M378,524 q0,-26 27,-26 q27,0 27,26 l-6,4 h-42 z" fill="#2c3d4c" stroke="#1d2833" stroke-width="2.5"/>
-        <rect x="378" y="520" width="54" height="9" rx="4" fill="#1d2833"/>
-        <circle cx="405" cy="498" r="6" fill="#2c3d4c"/>
-        <!-- 胡须 -->
-        <path d="M384,538 q0,22 21,22 q21,0 21,-22 q-8,8 -21,8 q-13,0 -21,-8 z" fill="#e8e4da" stroke="#c2bcb0" stroke-width="1.5"/>
-        <!-- 眉眼与皱纹 -->
-        <circle cx="395" cy="522" r="2.6" fill="#2a1c12"/>
-        <circle cx="415" cy="522" r="2.6" fill="#2a1c12"/>
-        <path d="M388,514 q7,-4 14,-1 M403,513 q7,-3 14,1" stroke="#b98d5e" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-        <path d="M398,536 q7,3 14,0" stroke="#b98d5e" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-      </g>
-
-      <!-- 点灯后的房间暖光 -->
-      <rect id="roomWarm" x="0" y="0" width="1280" height="800" fill="#ffb45e"/>
-      <!-- 点亮蜡烛后的守夜人身旁暖晕 -->
-      <circle id="candleWarm" cx="405" cy="610" r="150" fill="url(#lampGlow)"/>
+<main id="game" aria-label="灯塔守夜人的最后一夜">
+<section id="scene" aria-label="灯塔小屋场景">
+<svg id="painting" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" role="img" aria-label="黄昏灯塔小屋：木桌上有旧航海日志，头顶挂着大灯，墙角放着黄铜箱，老守夜人站在窗边">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3a6b"/><stop offset=".55" stop-color="#c96f4a"/><stop offset="1" stop-color="#f2b06e"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e08a52"/><stop offset="1" stop-color="#274b63"/></linearGradient>
+<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2f"/><stop offset="1" stop-color="#4a3120"/></linearGradient>
+<radialGradient id="lampGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset=".6" stop-color="#ffbf5e" stop-opacity=".35"/><stop offset="1" stop-color="#ffbf5e" stop-opacity="0"/></radialGradient>
+<radialGradient id="beamGrad" cx="0" cy=".5" r="1"><stop offset="0" stop-color="#fff3c4" stop-opacity=".85"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0"/><feComposite operator="over" in2="SourceGraphic"/></filter>
+<filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="3" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="6"/></filter>
+</defs>
+><g filter="url(#grain)">
+  <rect width="1280" height="720" fill="url(#wall)"/>
+  <g stroke="#3a2716" stroke-width="3" opacity=".55"><path d="M0 120H1280M0 260H1280M0 400H1280M0 540H1280"/><path d="M180 0v720M420 0v720M660 0v720M900 0v720M1120 0v720"/></g>
+  <rect y="560" width="1280" height="160" fill="#5a3d24"/>
+  <g stroke="#412a17" stroke-width="3" opacity=".6"><path d="M0 600H1280M0 660H1280"/></g>
+  <circle cx="640" cy="235" r="150" fill="#1d2c4a"/>
+  <circle cx="640" cy="235" r="138" fill="url(#sky)"/>
+  <path d="M502 300 Q640 268 778 300 L778 372 Q640 348 502 372 Z" fill="url(#sea)"/>
+  <circle cx="585" cy="185" r="26" fill="#ffd9a0" opacity=".9"/>
+  <path d="M700 330 l34 10 -34 8 22 14 -30 4z" fill="#2b2118"/>
+  <path d="M640 235 m-150 0 a150 150 0 1 0 300 0 a150 150 0 1 0 -300 0" fill="none" stroke="#2e1d10" stroke-width="14"/>
+  <path d="M640 85v300M490 235h300" stroke="#2e1d10" stroke-width="10"/>
+  <g filter="url(#rough)">
+  <rect x="88" y="130" width="150" height="110" rx="4" fill="#e8d3a2" stroke="#7a5a34" stroke-width="4" transform="rotate(-3 163 185)"/>
+  <path d="M120 210 q40 -34 84 -6 M128 160 q44 26 76 -8" stroke="#4a6b7a" stroke-width="3" fill="none" transform="rotate(-3 163 185)"/>
+  <circle cx="205" cy="185" r="5" fill="#a33" transform="rotate(-3 163 185)"/>
+  </g>
+  <path d="M1040 150 q60 26 120 0" stroke="#c9a86a" stroke-width="5" fill="none"/>
+  <circle cx="1100" cy="178" r="16" fill="none" stroke="#c9a86a" stroke-width="5"/>
+  </g>
+  <g filter="url(#rough)">
+  <rect x="150" y="470" width="420" height="26" rx="6" fill="#7a5230" stroke="#3a2716" stroke-width="3"/>
+  <rect x="180" y="496" width="18" height="120" fill="#5a3a20"/><rect x="520" y="496" width="18" height="120" fill="#5a3a20"/>
+  <g transform="rotate(-4 330 448)">
+  <rect x="250" y="420" width="170" height="56" rx="6" fill="#8a5a2e" stroke="#4a2f16" stroke-width="3"/>
+  <rect x="258" y="412" width="154" height="52" rx="5" fill="#efe0b8" stroke="#6b4a26" stroke-width="2"/>
+  <path d="M268 428h130M268 442h130M268 456h86" stroke="#5a4a30" stroke-width="2"/>
+  <path d="M330 412v52" stroke="#b09a6a" stroke-width="2"/>
+  </g>
+  <rect x="452" y="438" width="52" height="34" rx="4" fill="#c9a86a" stroke="#6b4a26" stroke-width="2"/>
+  <ellipse cx="478" cy="438" rx="20" ry="5" fill="#e8d3a2"/>
+  </g>
+  <g filter="url(#rough)">
+  <rect x="960" y="500" width="190" height="110" rx="10" fill="#b08a3e" stroke="#5e451a" stroke-width="4"/>
+  <rect x="960" y="500" width="190" height="34" rx="10" fill="#c9a86a" stroke="#5e451a" stroke-width="4"/>
+  <rect id="boxLock" x="1038" y="512" width="34" height="42" rx="6" fill="#7a5f22" stroke="#3d2f0e" stroke-width="3"/>
+  <circle cx="1055" cy="533" r="6" fill="#2b2118"/>
+  <path d="M985 540h140M985 575h140" stroke="#8a6d2c" stroke-width="3"/>
+  </g>
+  <g id="keeper" filter="url(#rough)">
+    <ellipse cx="815" cy="628" rx="95" ry="14" fill="#000" opacity=".28"/>
+    <path d="M760 620 q-8 -150 18 -210 q22 -28 55 -8 q30 12 32 60 l6 158z" fill="#3d5a73" stroke="#22374a" stroke-width="3"/>
+    <path d="M772 470 q40 -18 84 4 l-6 40 q-36 -14 -72 0z" fill="#d9c9a8"/>
+    <circle cx="815" cy="392" r="42" fill="#e8b98d" stroke="#a97a4e" stroke-width="3"/>
+    <path d="M772 386 q6 -34 44 -34 q38 0 42 34 q-20 -14 -44 -12 q-24 0 -42 12z" fill="#e8e8e8"/>
+    <path d="M780 408 q10 26 34 26 q24 0 36 -26 q-4 34 -36 34 q-30 0 -34 -34z" fill="#f2f2f2" stroke="#cfcfcf" stroke-width="2"/>
+    <circle cx="800" cy="390" r="4" fill="#2b2118"/><circle cx="832" cy="390" r="4" fill="#2b2118"/>
+    <path d="M798 402 q16 8 32 0" stroke="#8a5a3a" stroke-width="3" fill="none"/>
+    <path d="M772 384 q-8 30 4 44 M860 384 q8 30 -4 44" stroke="#e8b98d" stroke-width="8" fill="none"/>
+    <path d="M766 480 q-14 55 -10 105 M866 480 q14 55 10 105" stroke="#334e63" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <circle cx="752" cy="586" r="12" fill="#e8b98d"/><circle cx="880" cy="586" r="12" fill="#e8b98d"/>
+    <rect x="806" y="470" width="18" height="150" fill="#2b3a4a"/>
     </g>
-
-    <!-- 热点层（不参与手绘滤镜，保证点击精准） -->
-    <g id="hotspots">
-      <g class="hotspot" id="hsBook" tabindex="0" data-tip="旧航海日志">
-        <rect class="hs-ring" x="532" y="578" width="132" height="54" rx="8" fill="none" stroke="#ffd98a" stroke-width="2.5"/>
-        <rect x="528" y="574" width="140" height="62" fill="transparent"/>
-      </g>
-      <g class="hotspot" id="hsLamp" tabindex="0" data-tip="头顶的大灯">
-        <rect class="hs-ring" x="742" y="178" width="196" height="180" rx="12" fill="none" stroke="#ffd98a" stroke-width="2.5"/>
-        <rect x="742" y="178" width="196" height="180" fill="transparent"/>
-      </g>
-      <g class="hotspot" id="hsBox" tabindex="0" data-tip="上了锁的黄铜箱">
-        <rect class="hs-ring" x="1008" y="566" width="134" height="104" rx="10" fill="none" stroke="#ffd98a" stroke-width="2.5"/>
-        <rect x="1008" y="566" width="134" height="104" fill="transparent"/>
-      </g>
-      <g class="hotspot" id="hsClock" tabindex="0" data-tip="老挂钟">
-        <rect class="hs-ring" x="606" y="202" width="68" height="72" rx="10" fill="none" stroke="#ffd98a" stroke-width="2.5"/>
-        <rect x="606" y="202" width="68" height="72" fill="transparent"/>
-      </g>
+    <g id="lampArt">
+    <line x1="640" y1="0" x2="640" y2="58" stroke="#2b2118" stroke-width="8"/>
+    <circle id="lampHalo" cx="640" cy="118" r="150" fill="url(#lampGlow)" opacity=".35"/>
+    <polygon id="beam" points="640,118 250,330 250,420 640,150" fill="url(#beamGrad)" opacity="0"/>
+    <path d="M600 58 h80 l14 26 h-108z" fill="#3a2a18"/>
+    <path d="M592 84 h96 v44 q0 14 -14 14 h-68 q-14 0 -14 -14z" fill="#d9b25e" stroke="#5e451a" stroke-width="4"/>
+    <path d="M606 92 h68 M606 108 h68 M606 124 h68" stroke="#8a6d2c" stroke-width="3"/>
+    <circle id="lampBulb" cx="640" cy="112" r="20" fill="#5a4a30" stroke="#3d2f0e" stroke-width="3"/>
+    <path d="M640 142 q-30 26 -78 30 M640 142 q30 26 78 30" stroke="#3a2a18" stroke-width="5" fill="none"/>
     </g>
-  </svg>
-
-  <!-- ============ UI ============ -->
-  <div id="title" class="ui panel">
-    <h1>灯塔守夜人的最后一夜</h1>
-    <p>点按冒险 · 黄昏 · 最后一班岗</p>
-  </div>
-
-  <div id="soundBtn" class="ui panel" title="环境音为浏览器本地合成，不加载任何外部音频">音效：关</div>
-
-  <div id="hint" class="ui panel">
-    鼠标点击场景热点 · <b>1</b> 日志 <b>2</b> 大灯 <b>3</b> 铜箱 <b>4</b> 挂钟 · <b>K</b>/<b>C</b> 选物品 · <b>空格</b> 继续
-  </div>
-
-  <div id="inventory" class="ui panel">
-    <h2>物 品 栏</h2>
-    <div id="slots">
-      <div class="slot locked" id="slotKey" title="黄铜钥匙">
-        <svg viewBox="0 0 66 66">
-          <circle cx="24" cy="24" r="11" fill="none" stroke="#c9962f" stroke-width="5"/>
-          <circle cx="24" cy="24" r="4" fill="#7a5a16"/>
-          <path d="M31,31 L48,48 M42,42 l7,-7 M46,46 l7,-7" stroke="#c9962f" stroke-width="5" stroke-linecap="round"/>
-        </svg>
-        <span class="sname">黄铜钥匙</span>
-      </div>
-      <div class="slot" id="slotCandle" title="蜡烛">
-        <svg viewBox="0 0 66 66">
-          <circle id="candleGlow" cx="33" cy="16" r="19" fill="url(#sunGlow)"/>
-          <path d="M33,8 q6,9 0,15 q-6,-6 0,-15" fill="#ffcf5a"/>
-          <line x1="33" y1="24" x2="33" y2="27" stroke="#5c4316" stroke-width="2"/>
-          <rect x="27" y="27" width="12" height="26" rx="3" fill="#e8dcc0" stroke="#b0a284" stroke-width="1.5"/>
-          <path d="M27,42 h12" stroke="#e8d9b0" stroke-width="3" opacity=".7"/>
-          <rect x="24" y="53" width="18" height="5" rx="2" fill="#8a6a3a"/>
-        </svg>
-        <span class="sname">蜡烛</span>
-      </div>
-    </div>
-    <div id="invTip"></div>
-  </div>
-
-  <div id="dialog" class="ui panel">
-    <svg id="portrait" viewBox="0 0 64 64">
-      <circle cx="32" cy="34" r="17" fill="#e8c39a"/>
-      <path d="M18,32 q0,-17 14,-17 q14,0 14,17 l-4,3 h-20 z" fill="#2c3d4c"/>
-      <path d="M20,38 q0,14 12,14 q12,0 12,-14 q-5,5 -12,5 q-7,0 -12,-5 z" fill="#e8e4da"/>
-      <circle cx="26" cy="31" r="1.8" fill="#2a1c12"/>
-      <circle cx="38" cy="31" r="1.8" fill="#2a1c12"/>
-      <path d="M28,25 q4,-2 8,0" stroke="#b98d5e" stroke-width="1.2" fill="none"/>
+    <rect id="dawnVeil" width="1280" height="720" fill="#ffd9a0" opacity="0"/>
     </svg>
-    <div id="dlgBody">
-      <span id="dlgName">老守夜人</span>
-      <div id="dlgText"></div>
-      <div id="dlgMore">▼ 空格 / 点击 继续</div>
-    </div>
-  </div>
-
-  <div id="reader" class="ui">
-    <div id="logbook" class="panel" style="background:linear-gradient(#efe3c8,#e3d3ac);">
-      <h3 style="color:#4a3218;">值 更 日 志</h3>
-      <div class="sub">—— 白鸥角灯塔 · 第 47 年 ——</div>
-      <div class="entry"><b>十月一日　西北风　浪高四尺</b><br>灯芯换新，油箱加满。傍晚有一艘渔船晚归，我把灯拧亮了两格，看它进了港才下楼。锅里的粥凉了，热一热还能吃。</div>
-      <hr class="rule">
-      <div class="entry"><b>十月二日　浓雾</b><br>雾大得看不见窗外的礁石。远处有船鸣笛三声，我回了三声——老伙计们都懂，这是「有人守着，放心走」。</div>
-      <hr class="rule">
-      <div class="entry"><b>十月三日　晴　黄昏</b><br>明天接班的年轻人就要到了。我把黄铜箱擦了一遍又一遍。四十七年，一千七百多个夜晚，灯没灭过一次。<br><br>开箱的钥匙嘛——就藏在挂钟后面。四十七年前她亲手放进去的，说：「时间会替你保管。」<br><br>今晚，是最后一夜。</div>
-      <button id="closeBook">合 上 日 志</button>
-    </div>
-  </div>
-
-  <div id="ending" class="ui">
-    <div class="inner">
-      <div class="line">天亮了。海平线上，第一班接岗的年轻人正提着行李走来。</div>
-      <div class="line">灯塔的灯，永远为回家的人亮着。</div>
-      <div class="line">《灯塔守夜人的最后一夜》　剧终</div>
-      <div class="line">—— 感谢游玩 ——</div>
-      <div class="line">make.fun 赏金赛 · best-point-and-click-game-20261206-2000 参赛作品</div>
-      <button id="restart">再 守 一 夜</button>
-    </div>
-  </div>
-
-  <div id="tip" class="ui"></div>
-</div>
-
-<script>
-(function(){
-  "use strict";
-  var $ = function(id){ return document.getElementById(id); };
-  var stage=$("stage"), scene=$("scene"), tip=$("tip");
-  var dlg=$("dialog"), dlgText=$("dlgText"), dlgMore=$("dlgMore");
-  var invTip=$("invTip");
-
-  /* ================= 游戏状态 ================= */
-  var state = { logRead:false, keyFound:false, lampLit:false, boxOpen:false, candleLit:false, ended:false };
-  var selected = null; // "key" | "candle" | null
-
-  /* ================= 对话系统（打字机） ================= */
-  var dq = { lines:[], idx:0, typing:false, timer:null, full:"" };
-
-  function say(lines){
-    dq.lines = lines.slice(); dq.idx = 0;
-    dlg.classList.add("show");
-    playLine();
-  }
-  function playLine(){
-    if(dq.idx >= dq.lines.length){ closeDialog(); return; }
-    dq.full = dq.lines[dq.idx];
-    dq.typing = true; dlgText.textContent = ""; dlgMore.style.visibility="hidden";
-    var i = 0;
-    clearInterval(dq.timer);
-    dq.timer = setInterval(function(){
-      dlgText.textContent = dq.full.slice(0, ++i);
-      if(i >= dq.full.length) finishTyping();
-    }, 30);
-  }
-  function finishTyping(){
-    clearInterval(dq.timer);
-    dlgText.textContent = dq.full;
-    dq.typing = false;
-    dlgMore.style.visibility = (dq.idx < dq.lines.length - 1) ? "visible" : "hidden";
-    if(dq.idx >= dq.lines.length - 1) setTimeout(closeDialog, 2600);
-  }
-  function advance(){
-    if(dq.typing){ finishTyping(); return; }
-    dq.idx++;
-    if(dq.idx >= dq.lines.length){ closeDialog(); } else { playLine(); }
-  }
-  function closeDialog(){
-    clearInterval(dq.timer); dq.typing=false;
-    dlg.classList.remove("show");
-    if(state.candleLit && !state.ended){ setTimeout(showEnding, 900); }
-  }
-  dlg.addEventListener("click", advance);
-
-  /* ================= 结局判定 ================= */
-  function showEnding(){
-    state.ended = true;
-    $("ending").classList.add("show");
-  }
-  $("restart").addEventListener("click", function(){ location.reload(); });
-
-  /* ================= 提示气泡 ================= */
-  var hotspots = document.querySelectorAll(".hotspot");
-  hotspots.forEach(function(hs){
-    hs.addEventListener("mousemove", function(e){
-      tip.textContent = hs.getAttribute("data-tip");
-      var r = stage.getBoundingClientRect();
-      tip.style.display = "block";
-      tip.style.left = (e.clientX - r.left) + "px";
-      tip.style.top  = (e.clientY - r.top) + "px";
-    });
-    hs.addEventListener("mouseleave", function(){ tip.style.display="none"; });
-  });
-
-  /* ================= 热点一：旧航海日志 ================= */
-  function openLogbook(){
-    $("reader").classList.add("show");
-  }
-  $("closeBook").addEventListener("click", function(){
-    $("reader").classList.remove("show");
-    if(!state.logRead){
-      state.logRead = true;
-      say(["写下最后一行的时候，手抖了。不是冷的……是舍不得。",
-           "钥匙就藏在挂钟后面——她说，时间会替我保管。",
-           "去吧，把它取回来。今晚还有一件最要紧的事要办。"]);
-    }
-  });
-
-  /* ================= 热点二：头顶的大灯 ================= */
-  function touchLamp(){
-    if(!state.lampLit){
-      state.lampLit = true;
-      scene.classList.add("lamp-lit");
-      say(["来了，来了……火光一起，心里就踏实了。",
-           "海上的人看不见我，只看得见这盏灯。这样正好——灯比人要紧。",
-           "今晚，它会亮到有人望见家门。"]);
-    } else {
-      say(["别碰。让它稳稳地烧着，像过去四十七年的每一个晚上一样。"]);
-    }
-  }
-
-  /* ================= 热点三：上了锁的黄铜箱 ================= */
-  var brassBox = $("brassBox");
-  function touchBox(){
-    if(state.boxOpen){
-      say(["照片先收着吧……明天见到她，我要亲口告诉她：我下班了。"]);
-      return;
-    }
-    if(selected === "key"){
-      state.boxOpen = true;
-      scene.classList.add("box-open");
-      setSelected(null);
-      say(["咔哒……四十七年没换过锁，钥匙也没换过。",
-           "里头是张老照片——年轻的我和她，就站在灯塔门口。",
-           "那天下着雨，她举着伞，我举着这串钥匙。我们说好：只要灯亮着，我就一直守下去。",
-           "……你还在等我下班呢，对吧。",
-           "（最后，点亮物品栏里的那支蜡烛吧）"]);
-    } else {
-      brassBox.classList.remove("box-shake");
-      void brassBox.getBoundingClientRect(); // 重置动画
-      brassBox.classList.add("box-shake");
-      say(["锁着的。这把锁，四十七年没换过。",
-           "（提示：日志里记着钥匙的藏处——先找回黄铜钥匙，选中它再来开箱）"]);
-    }
-  }
-
-  /* ================= 物品栏 ================= */
-  function updateSlot(id){
-    $(id).classList.toggle("selected", selected === (id==="slotKey"?"key":"candle"));
-  }
-  function setSelected(v){
-    selected = v;
-    updateSlot("slotKey"); updateSlot("slotCandle");
-    if(v === "key") invTip.textContent = "已选中：黄铜钥匙";
-    else if(v === "candle") invTip.textContent = "已选中：蜡烛";
-    else invTip.textContent = "";
-  }
-  var candleTalked = false;
-  $("slotKey").addEventListener("click", function(){
-    if(!state.keyFound){
-      setSelected(null);
-      invTip.textContent = "（这一格还空着——黄铜钥匙还没找到）";
-      return;
-    }
-    setSelected(selected === "key" ? null : "key");
-    if(selected === "key") invTip.textContent = "已选中：黄铜钥匙 —— 试试打开黄铜箱？";
-  });
-  $("slotCandle").addEventListener("click", function(){
-    if(state.boxOpen && !state.candleLit){
-      lightCandle();
-      return;
-    }
-    setSelected(selected === "candle" ? null : "candle");
-    if(selected === "candle"){
-      invTip.textContent = "已选中：蜡烛";
-      if(!candleTalked){
-        candleTalked = true;
-        say(["这支蜡烛陪了我无数个停电的夜晚。",
-             "还不到点亮它的时候……先把今晚最要紧的事办完吧。",
-             "（提示：日志 → 挂钟后面的钥匙 → 黄铜箱 → 最后回来点亮蜡烛）"]);
-      }
-    }
-  });
-
-  /* ================= 通关：点亮蜡烛 ================= */
-  function lightCandle(){
-    if(state.candleLit) return;
-    state.candleLit = true;
-    setSelected(null);
-    $("slotCandle").classList.add("candle-lit");
-    scene.classList.add("candle-lit");
-    say(["火苗起来了……小小的，暖暖的。",
-         "四十七年前，她把钥匙交给时间保管；今晚，我把这支蜡烛点亮，交给她。",
-         "灯为大海上的人亮着，烛光为你亮着。",
-         "老伙计——下班了。"]);
-  }
-
-  /* ================= 挂钟（钥匙藏处） ================= */
-  function touchClock(){
-    if(!state.logRead){
-      say(["这口挂钟走得很准——四十七年，没慢过一分。",
-           "（提示：桌上的旧航海日志，也许记着什么）"]);
-      return;
-    }
-    if(!state.keyFound){
-      state.keyFound = true;
-      scene.classList.add("clock-tilt");
-      $("slotKey").classList.remove("locked");
-      invTip.textContent = "获得了：黄铜钥匙！";
-      say(["挂钟后面……果然在。是她放的。",
-           "（黄铜钥匙已放入物品栏——点击选中它，去打开黄铜箱吧）"]);
-    } else {
-      say(["钥匙已经取回来了。接下来你知道该做什么。"]);
-    }
-  }
-
-  /* ================= 热点绑定 ================= */
-  $("hsBook").addEventListener("click", function(e){ e.stopPropagation(); openLogbook(); });
-  $("hsLamp").addEventListener("click", function(e){ e.stopPropagation(); touchLamp(); });
-  $("hsBox").addEventListener("click", function(e){ e.stopPropagation(); touchBox(); });
-  $("hsClock").addEventListener("click", function(e){ e.stopPropagation(); touchClock(); });
-
-  /* ================= 键盘操作 ================= */
-  document.addEventListener("keydown", function(e){
-    var k = e.key.toLowerCase();
-    if($("reader").classList.contains("show")){
-      if(k === "escape" || k === " " || k === "enter"){ e.preventDefault(); $("closeBook").click(); }
-      return;
-    }
-    if(state.ended) return;
-    if(k === " " || k === "enter"){
-      e.preventDefault();
-      if(dlg.classList.contains("show")) advance();
-      return;
-    }
-    if(k === "escape"){ if(selected) setSelected(null); return; }
-    if(k === "1"){ openLogbook(); }
-    if(k === "2"){ touchLamp(); }
-    if(k === "3"){ touchBox(); }
-    if(k === "4"){ touchClock(); }
-    if(k === "k"){ $("slotKey").click(); }
-    if(k === "c"){ $("slotCandle").click(); }
-  });
-
-  /* ================= 本地合成环境音（WebAudio，无外部文件） ================= */
-  var audioOn = false, actx = null, master = null;
-  var soundBtn = $("soundBtn");
-  soundBtn.addEventListener("click", function(){
-    if(!actx){
-      try{
-        actx = new (window.AudioContext || window.webkitAudioContext)();
-        master = actx.createGain(); master.gain.value = 0; master.connect(actx.destination);
-        // 海浪：布朗噪声 + 低通 + 慢速起伏
-        var len = actx.sampleRate * 3;
-        var buf = actx.createBuffer(1, len, actx.sampleRate);
-        var d = buf.getChannelData(0), last = 0;
-        for(var i=0;i<len;i++){ var w = Math.random()*2-1; last = (last + 0.02*w)/1.02; d[i]=last*3.2; }
-        var src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
-        var lp = actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value = 420;
-        var swell = actx.createGain(); swell.gain.value = 0.35;
-        var lfo = actx.createOscillator(); lfo.frequency.value = 0.11;
-        var lfoG = actx.createGain(); lfoG.gain.value = 0.22;
-        lfo.connect(lfoG); lfoG.connect(swell.gain);
-        src.connect(lp); lp.connect(swell); swell.connect(master);
-        src.start(); lfo.start();
-      }catch(err){ soundBtn.textContent = "音效：不可用"; return; }
-    }
-    audioOn = !audioOn;
-    if(actx.state === "suspended") actx.resume();
-    master.gain.linearRampToValueAtTime(audioOn ? 0.5 : 0, actx.currentTime + 0.6);
-    soundBtn.textContent = audioOn ? "音效：开" : "音效：关";
-  });
-
-  /* ================= 开场独白 ================= */
-  setTimeout(function(){
-    say(["黄昏了……白鸥角的黄昏，我看了四十七年，还是看不腻。",
-         "今晚是我在这座灯塔的最后一班。得把该做的事做完，才好安心把这串钥匙交出去。",
-         "（先读读桌上的旧航海日志吧——今晚的事，要按老规矩一件一件来）"]);
-  }, 700);
-})();
-</script>
-</body>
-</html>
+    <button class="hotspot" id="hs-log" style="left:19%;top:56%;width:15%;height:12%" aria-label="桌上的旧航海日志"><span>旧航海日志</span></button>
+    <button class="hotspot" id="hs-lamp" style="left:43%;top:4%;width:14%;height:22%" aria-label="头顶的大灯"><span>大灯</span></button>
+    <button class="hotspot" id="hs-box" style="left:74%;top:66%;width:16%;height:18%" aria-label="上了锁的黄铜箱"><span>黄铜箱</span></button>
+    <button class="hotspot" id="hs-keeper" style="left:55%;top:48%;width:15%;height:40%" aria-label="老守夜人阿海"><span>守夜人阿海</span></button>
+    <div id="tooltip" hidden></div>
+    </section>
+    <header id="topbar">
+      <div id="titleBox"><strong>灯塔守夜人的最后一夜</strong><span>黄昏 · 灯塔小屋 · 最后一班</span></div>
+      <ol id="steps"><li id="st-log">读日志</li><li id="st-key">拿到钥匙</li><li id="st-box">打开箱子</li><li id="st-candle">点亮蜡烛</li><li id="st-lamp">点亮大灯</li></ol>
+      <div id="topBtns"><button id="btnSound" aria-label="开关音效">音效开</button><button id="btnRestart">重开</button></div>
+      </header>
+      <section id="dialogue" aria-live="polite">
+      <div id="speaker">阿海 · 守夜人</div>
+      <p id="sayText">四十年了，每一晚，我都替这盏灯守着海。可今晚……灯熄了。先看看桌上的旧航海日志吧，它记得一切。</p>
+      <button id="btnNext" hidden>继续</button>
+      </section>
+      <section id="inventory" aria-label="物品栏">
+      <span id="invLabel">物品栏</span>
+      <button class="item" id="item-key" hidden><span class="ico">钥</span><span>黄铜钥匙</span><em>开箱子用的老钥匙</em></button>
+      <button class="item" id="item-candle" hidden><span class="ico">烛</span><span>蜡烛</span><em>唯一的火种</em></button>
+      <span id="invHint">点物品可选中，再点场景使用；也可以直接按顺序点场景。</span>
+      </section>
+      <div id="logModal" class="modal" hidden role="dialog" aria-label="旧航海日志">
+      <article class="paper">
+      <h2>旧航海日志 · 最后一页</h2>
+      <p>“今夜是我阿海的最后一班。灯塔要交给自动灯了，可自动灯不懂——灯芯干了，就得有火。”</p>
+      <p>“黄铜钥匙就夹在这本日志的封皮里。箱子里躺着一支蜡烛，和一张纸条。”</p>
+      <p>“先点亮蜡烛，再用烛火点大灯。灯亮了，渔船才能回家。”</p>
+      <p class="sign">—— 阿海，写于黄昏</p>
+      <button id="btnCloseLog">合上日志</button>
+      </article>
+      </div>
+      <div id="titleScreen" class="modal">
+      <article class="paper title-card">
+      <p class="kicker">完整点按冒险 · 原创</p>
+      <h1>灯塔守夜人的<br>最后一夜</h1>
+      <p>黄昏的灯塔小屋。老守夜人阿海值最后一班：大灯熄了，渔船还在海上。</p>
+      <p>点一点场景里的东西，读日志、找钥匙、开箱子、点蜡烛——让大灯最后一次亮起来。</p>
+      <p class="controls">鼠标点按 · 悬停看提示 · 数字键 1 / 2 选物品 · Esc 合上日志 · R 重开</p>
+      <button id="btnStart">开始守夜</button>
+      </article>
+      </div>
+      <div id="winScreen" class="modal" hidden role="dialog" aria-label="通关">
+      <article class="paper title-card">
+      <p class="kicker">黎明 · 灯亮了</p>
+      <h1>最后一夜，<br>灯亮了。</h1>
+      <p>光束划破海面，归港的渔船一艘接一艘靠岸。阿海摘下帽子，对着大海轻轻点头。</p>
+      <p>“四十年，值了。”</p>
+      <p id="winStats"></p>
+      <button id="btnAgain">再守一夜</button>
+      </article>
+      </div>
+      </main>
+      <script src="script.js"></script>
+      </body>
+      </html>
+      
