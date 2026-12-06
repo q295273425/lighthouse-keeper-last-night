@@ -52,7 +52,7 @@
 																						    blip("open");
 																							  say("钥匙一转，锁开了。箱子里躺着一支白蜡烛，和一张纸条：‘点亮它，再用它点大灯。’");
 																							  }
-																							  "function onCandle(){
+																							  function onCandle(){
 																								  if(state.won||!state.hasCandle)return; state.clicks++;
 																								    if(state.candleLit){ say("烛火稳稳地跳着，暖黄的光晕开——这就是火种。"); return; }
 																									  state.candleLit=true; mark("st-candle");
@@ -126,4 +126,3 @@
 																																														});
 																																														state.startedAt=Date.now();
 																																														
-																							  }
